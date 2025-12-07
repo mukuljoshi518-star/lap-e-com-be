@@ -1,0 +1,79 @@
+#!/usr/bin/env node
+
+var app = require("../app");
+var debug = require("debug")("myapp:server");
+var http = require("http");
+const net = require("net");
+
+// ------------------------------
+// AUTO FIND NEXT AVAILABLE PORT
+// ------------------------------
+function findPort(startPort) {
+  return new Promise((resolve) => {
+    const tester = net
+      .createServer()
+      .once("error", () => resolve(findPort(startPort + 1))) // try next
+      .once("listening", () => {
+        tester.close(() => resolve(startPort));
+      })
+      .listen(startPort);
+  });
+}
+
+// ------------------------------
+// START SERVER
+// ------------------------------
+(async () => {
+  let port = await findPort(Number(process.env.PORT) || 3000);
+
+  app.set("port", port);
+  var server = http.createServer(app);
+
+  server.listen(port);
+  server.on("error", onError);
+  server.on("listening", onListening);
+
+  console.log("Server running on port:", port);
+
+  // AUTO CLOSE PORT ON EXIT
+  process.on("SIGINT", () => closeServer(server));
+  process.on("SIGTERM", () => closeServer(server));
+})();
+
+// ------------------------------
+// CLOSE SERVER CLEANLY
+// ------------------------------
+function closeServer(server) {
+  console.log("\nShutting down server...");
+  server.close(() => {
+    console.log("Port closed. Exit complete.");
+    process.exit(0);
+  });
+}
+
+// ------------------------------
+// ERROR HANDLING
+// ------------------------------
+function onError(error) {
+  if (error.syscall !== "listen") throw error;
+
+  switch (error.code) {
+    case "EACCES":
+      console.error("Port requires elevated privileges");
+      process.exit(1);
+    case "EADDRINUSE":
+      console.error("Port is already in use. Trying next...");
+      break;
+    default:
+      throw error;
+  }
+}
+
+// ------------------------------
+// ON LISTENING
+// ------------------------------
+function onListening() {
+  var addr = this.address();
+  console.log("Listening on port:", addr.port);
+  debug("Listening on port " + addr.port);
+}
