@@ -12,6 +12,7 @@ module.exports = async (req, res, next) => {
         message: "Access denied. Token missing.",
       });
     }
+    // .
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     const user = await Users.findOne({ where: { id: decoded.userId } });
     if (!user) {
